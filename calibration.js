@@ -1,6 +1,6 @@
 import {safeField,plain} from './bridge.js';
-import {parse} from './core.js';
-const axes=['位阶','攻击','承受','反应','移动','范围'];
+import {branchLog} from './core.js';
+const axes=['位阶','攻击','承受','反应','移动','范围','破坏'];
 const phases=['发动','传递','接触','生效','余波'];
 const limits={力:8,技:7,术:7,界:6};
 const keyOf=parts=>JSON.stringify(parts);
@@ -15,13 +15,23 @@ export function scales(raw=''){
  }
  return result;
 }
+// Only a shared physical benchmark gets a default. Local titles have no cross-world order.
+export const sharedDefault='破坏=墙体<房屋<楼宇<街区<城镇<城市<大陆<行星<恒星<星系';
+export function sharedOrder(raw){
+ const order=scales(raw??sharedDefault);
+ if(order.has('位阶'))throw Error('跨界尺度不能包含位阶。请用破坏、攻击、承受、反应、移动或范围。');
+ return order;
+}
 function world(opt,host,warnings){
+ if(opt.crossWorld){
+  try{return sharedOrder(opt.sharedScales)}catch(e){warnings.push(e.message);return new Map()}
+ }
  let order=new Map();
  try{order=scales(opt.scales)}catch(e){warnings.push(e.message)}
  // Only infer an order if a card explicitly labels it, never from the ordering of a cast list.
  const d=host.card?.data??host.card;
  for(const line of plain(d?.description).slice(0,6000).split('\n')){
-  const m=line.trim().match(/^(战力等级|位阶|攻击|承受|反应|移动|范围)\s*[:：=]\s*([^。；]+)[。；]?$/);
+  const m=line.trim().match(/^(战力等级|位阶|攻击|承受|反应|移动|范围|破坏)\s*[:：=]\s*([^。；]+)[。；]?$/);
   if(!m)continue;
   const axis=m[1]==='战力等级'?'位阶':m[1];
   if(order.has(axis))continue;
@@ -40,7 +50,7 @@ function boundedPush(map,k,v,cap,warnings){
  if(!map.has(k)&&map.size>=cap){map.delete(map.keys().next().value);warnings.push('记录达到容量，最早条目已退出');}
  map.set(k,v);
 }
-export function calibrate(chat,opt={},host={},bridge={values:new Map(),warnings:[],source:[]}){
+export function calibrate(chat,opt={},host={},bridge={values:new Map(),warnings:[],source:[]},history){
  const warnings=[],order=world(opt,host,warnings);
  const bounds=new Map(),abilities=new Map(),cases=new Map(),effects=new Map(),conflicts=[];
  const tiers=new Map(),rankOrder=order.get('位阶');
@@ -68,14 +78,9 @@ export function calibrate(chat,opt={},host={},bridge={values:new Map(),warnings:
  let kept=0;
  const warn=(i,s)=>{if(warnings.length<40)warnings.push('#'+(i+1)+' '+s)};
  const conflict=(i,s)=>{if(conflicts.length<30)conflicts.push('#'+(i+1)+' '+s)};
- for(const [i,m] of chat.entries()){
-  if(opt.log===false||opt.cardOnly||m.is_user||m.is_system||m.extra?.tool_invocations||typeof m.mes!=='string')continue;
-  const raw=(typeof m.original_mes==='string'?m.original_mes:m.mes).replace(/<(script|think|reasoning|details|UpdateVariable)\b[^>]*>[\s\S]*?(?:<\/\1>|$)|```[\s\S]*?(?:```|$)|<%[\s\S]*?(?:%>|$)/gi,' ');
-  if(!raw.includes('<!--CDS:'))continue;
-  const prose=plain(raw);
-  for(const match of raw.matchAll(/<!--CDS:([\s\S]{1,4096}?)-->/g)){
-   const data=parse(match[1]);
+ if(opt.log!==false&&!opt.cardOnly)for(const {i,data,raw} of (history??branchLog(chat)).events){
    if(data?.z==null)continue;
+   const prose=plain(raw);
    if(!Array.isArray(data.z)||data.z.length>4){warn(i,'z 条目超过限制或格式错误');continue}
    for(const r of data.z){
     if(!Array.isArray(r)||!Object.hasOwn(limits,r[0])||limits[r[0]]!==r.length||!r.every(v=>safeField(v,48)&&v===v.trim())){warn(i,'条目格式错误');continue}
@@ -115,7 +120,6 @@ export function calibrate(chat,opt={},host={},bridge={values:new Map(),warnings:
     }
     kept++;
    }
-  }
  }
  const lines=[],archived=[];
  for(const b of bounds.values()){
@@ -128,7 +132,7 @@ export function calibrate(chat,opt={},host={},bridge={values:new Map(),warnings:
  }
  const records=[...cases.values()].map(b=>b.attack+' × '+b.defense+' / '+b.condition+' / '+b.phase+'→'+b.result+' (#'+b.at+')');
  const ongoing=[...effects.values()].map(b=>b.object+' · '+b.change+' → '+b.impact+' (#'+b.at+')');
- return {kept,order,hierarchy,bounds,abilities,cases,effects,lines,records,ongoing,archived,warnings,conflicts,bridge};
+ return {crossWorld:!!opt.crossWorld,kept,order,hierarchy,bounds,abilities,cases,effects,lines,records,ongoing,archived,warnings,conflicts,bridge};
 }
 export function resolveCase(report,attack,defense,condition,phase){
  return report.cases.get(keyOf([attack,defense,condition,phase]))??null;
@@ -138,9 +142,12 @@ export function reportPrompt(r,chat,battle,log){
  const parts=[];
  if(r.ongoing.length)parts.push('仍在持续，恢复须有实际原因：'+r.ongoing.slice(-6).join('；'));
  if(!battle)return parts.join('\n');
- if(r.bridge.values.size)parts.push('本轮卡片数据，仅按字面作为事实：'+JSON.stringify(Object.fromEntries(r.bridge.values)));
+ if(r.crossWorld)parts.push('【跨体系交锋】原位阶、威名与绝对措辞只在本体系内解释。比较同形态同条件实绩，原文依据优先。破坏只记单次直接摧毁典型目标主体，不以覆盖、连锁、蓄时灾变替代，不推高单点穿透、防御、反应或移动。两条下限不能判高低。先看谁来得及，再查能否作用于目标。物理后果依现场传播；能量、灵魂及规则不默认等同或互免。有明示互通才沿用对应环节。特攻须有适用对象和生效依据，抗性须对应该机制；量级差不赠送免疫。');
+ if(r.crossWorld&&r.order.size)parts.push('跨界共用粗略尺度，同类目标与破坏方式才可比：'+[...r.order].map(([k,a])=>k+'='+a.join('＜')).join('；'));
+ const values=r.crossWorld?[...r.bridge.values].filter(([key])=>!key.endsWith('.位阶')):[...r.bridge.values];
+ if(values.length)parts.push('本轮卡片数据，仅按字面作为事实：'+JSON.stringify(Object.fromEntries(values)));
  if(r.hierarchy.length)parts.push('整体位阶按从高到低列出，同级不分先后，不据此推断单项能力：'+r.hierarchy.join('、'));
- if(r.order.size)parts.push('本世界由低到高（各轴独立）：'+[...r.order].map(([k,a])=>k+'='+a.join('＜')).join('；'));
+ if(!r.crossWorld&&r.order.size)parts.push('本世界由低到高（各轴独立）：'+[...r.order].map(([k,a])=>k+'='+a.join('＜')).join('；'));
  const scene=chat.slice(-3).map(m=>plain(m.mes).slice(-700)).join('\n');
  const relevant=s=>s.split(/[· ×/]/).some(t=>t.length>=2&&scene.includes(t));
  const choose=rows=>[...rows].reverse().sort((a,b)=>Number(relevant(b))-Number(relevant(a))).slice(0,5).join('；');

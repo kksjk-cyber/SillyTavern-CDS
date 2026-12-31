@@ -1,4 +1,4 @@
-import {parse,recordText} from './core.js';
+import {branchLog} from './core.js';
 import {safeField,plain} from './bridge.js';
 
 const reverse={东:'西',西:'东',南:'北',北:'南',上:'下',下:'上',内:'外',外:'内',邻:'邻'};
@@ -29,7 +29,7 @@ export function fieldRow(field,line){
  }
  return false;
 }
-export function terrain(chat,opt,card){
+export function terrain(chat,opt,card,history){
  const warnings=[];
  let map=blank();
  const seed=()=>{
@@ -39,18 +39,12 @@ export function terrain(chat,opt,card){
   }
  };
  seed();
- if(opt.log!==false)for(const [i,m] of chat.entries()){
-  if(m.is_system||m.extra?.tool_invocations||typeof m.mes!=='string')continue;
-  if(m.is_user){if(m.mes.includes('【停战】'))seed();continue}
-  for(const [,raw] of recordText(m).matchAll(/<!--CDS:([\s\S]{1,4096}?)-->/g)){
-   const record=parse(raw);
-   if(!record)continue;
-   if(record.s==='止'){seed();continue}
+ if(opt.log!==false)for(const {i,data:record,stop} of (history??branchLog(chat)).events){
+   if(stop){seed();continue}
    if(record.f===undefined)continue;
    const candidate={zones:new Map(map.zones),edges:new Map(map.edges),people:new Map(map.people)};
    if(Array.isArray(record.f)&&record.f.length<=16&&record.f.every(row=>fieldRow(candidate,row)))map=candidate;
    else if(warnings.length<6)warnings.push('#'+(i+1)+' 场地更新无效，整组忽略');
-  }
  }
  return {...map,warnings};
 }

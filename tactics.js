@@ -111,11 +111,14 @@ function responses(x,id){
  ];
 }
 const round=n=>Math.round(n*100)/100;
+export function stopReason(x){
+ return x.flags.includes('已失能')?'已失能':!x.flags.includes('可反应')?'未确认反应窗口':x.energy==='耗尽'?'余力耗尽':'';
+}
 export function plan(input,profile=null,scene=""){
  const x=validate(input);
  if(!x)throw new TypeError('无效的战况');
  const ranked=[],blocked=[];
- const stop=x.flags.includes('已失能')?'已失能':!x.flags.includes('可反应')?'未确认反应窗口':x.energy==='耗尽'?'余力耗尽':'';
+ const stop=stopReason(x);
  if(stop)return {x,ranked,blocked,stop};
  for(const m of moves){
   const id=m[0],reason=allowed(x,id);

@@ -27,3 +27,48 @@
 .cds-ui .cds-top{font-weight:700;font-size:17px}
 .cds-ui .cds-gap{margin:12px 0}
 @container (min-width:730px){.cds-ui .lab{display:grid;grid-template-columns:1fr 1fr;gap:28px}.cds-ui .lab .verdict{margin-top:0}.cds-ui .fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Isolated from both the message markdown and theme styles. */
+.cds-duel{
+ --ice:#a3e7ff;--violet:#dbbcff;
+ position:relative;isolation:isolate;container-type:inline-size;
+ overflow:hidden;box-sizing:border-box;margin:5px 0 15px;padding:12px 12px 14px;
+ border:1px solid #93c6fb55;border-radius:12px;
+ background:radial-gradient(ellipse at 6% 112%,#20659580,transparent 58%),
+ radial-gradient(ellipse at 94% 110%,#6c439380,transparent 58%),
+ linear-gradient(117deg,#102037,#0e1528 50%,#211936);
+ color:#f0f5ff;text-shadow:none;font:normal 14px/1.4 system-ui,sans-serif;
+ box-shadow:inset 0 1px #f0faff12;
+}
+.cds-duel::before,.cds-duel::after{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(128deg,transparent 13%,#95deff0f 13.2%,transparent 23%,#95deff1f 23.15%,transparent 23.35%),
+ radial-gradient(circle at 9% 32%,#daf5ff 0.8px,transparent 1.4px),
+ radial-gradient(circle at 29% 83%,#daf5ff99 0.8px,transparent 1.4px),
+ radial-gradient(circle at 3% 71%,#daf5ff80 0.7px,transparent 1.4px);
+}
+.cds-duel::after{transform:scaleX(-1);opacity:.7}
+.cds-duel .cds-folio{display:flex;gap:10px;align-items:center;justify-content:center;letter-spacing:.15em;font-size:12px;color:#d5e6f9}
+.cds-duel .cds-folio::before,.cds-duel .cds-folio::after{content:"";flex:1;height:1px;background:linear-gradient(to right,transparent,#94c9ff80)}
+.cds-duel .cds-folio::after{transform:scaleX(-1)}
+.cds-duel .cds-count{font:600 12px/1.5 ui-monospace,monospace;white-space:pre;letter-spacing:.1em;color:var(--ice)}
+.cds-duel .cds-venue{border-left:1px solid #bcd6ff5e;padding-left:10px;overflow-wrap:anywhere}
+.cds-duel .cds-pair{display:grid;grid-template-columns:1fr clamp(48px,15cqi,76px) 1fr;align-items:center;margin:6px auto 0;max-width:720px}
+.cds-duel .cds-side{min-width:0;text-align:center;overflow-wrap:anywhere;display:grid;gap:5px}
+.cds-duel .cds-name{color:#f4f9ff;font:700 clamp(17px,5cqi,28px)/1.35 "Noto Serif CJK SC","Songti SC",serif;letter-spacing:.07em;text-shadow:0 0 16px #8cd8ff55}
+.cds-duel .cds-trait{font:500 13px/1.4 system-ui,sans-serif;letter-spacing:.1em;color:var(--ice)}
+.cds-duel .cds-right .cds-trait{color:var(--violet)}
+.cds-duel .cds-seal{position:relative;display:grid;place-items:center;aspect-ratio:1;color:#cce3ff}
+.cds-duel .cds-seal svg{position:absolute;inset:0;width:100%;height:100%}
+.cds-duel .cds-vs{font:italic 700 clamp(14px,3.5cqi,21px) Georgia,serif;text-shadow:0 0 10px #9adfff}
+.cds-duel.cds-slim{padding:6px 12px;border-radius:6px;margin-bottom:10px}
+@container (max-width:340px){.cds-duel .cds-trait{font-size:12px;letter-spacing:0}.cds-duel .cds-name{letter-spacing:0}.cds-duel .cds-folio{gap:6px}}
+
+.cds-ui .cds-basic{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.cds-ui .cds-basic label{min-width:0}
+.cds-ui .cds-basic select{margin-top:4px;min-height:40px}
+.cds-ui .cds-summary{border-left:2px solid var(--accent);padding:5px 10px;background:var(--soft);opacity:1;margin-bottom:6px}
+.cds-ui [data-id="status"]{margin:5px 0 10px;color:var(--accent)}
+.cds-ui details[hidden]{display:none}
+.cds-ui details details{padding-left:8px}
+@container (max-width:330px){.cds-ui .cds-basic{grid-template-columns:1fr}}
